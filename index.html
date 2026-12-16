@@ -144,9 +144,9 @@ function buildGrab(S,c){
 const XL_FIELDS=[ // [label, cell, key, default, numeric]
  ['نوع البضاعة','G12','cargo','حديد خرده'],['نوع العملية','G13','op','مقاول وناشيين'],['نوع العملية ( شحن )','G14','load',''],
  ['نوع العملية ( شحن بالميزان الارضي )','G15','loadScale',''],['نوع العملية ( تفريغ )','G16','unload','تفريغ خرده'],['نوع العملية ( تفريغ بالميزان الارضي )','G17','unloadScale',''],
- ['كمية المقاول ( بالنقلة )','G20','trips',''],['السعر القديم','G21','oldPrice','2.35',1],['البونص','G22','bonus',''],['السعر الجديد','G23','newPrice',''],
+ ['كمية المقاول ( بالنقلة )','G20','trips',''],['السعر القديم','G21','oldPrice','',1],['البونص','G22','bonus',''],['السعر الجديد','G23','newPrice',''],
  ['سبب البونص','G24','bonusWhy',''],['خصم','G25','disc',''],['سبب الخصم','G26','discWhy',''],['مكافأة','G27','reward','',1],['سبب المكافأة','G28','rewardWhy',''],
- ['نوع السيارات','G29','cars',''],['من مخزن رقم','G30','fromStore',''],['الي مخزن رقم','G31','toStore','محطة تداول\nالخردة'],['من رصيف رقم','G32','fromQuay','11'],['الي رصيف رقم','G33','toQuay',''],['ملاحظات اخرى','G34','notes','معدل']];
+ ['نوع السيارات','G29','cars',''],['من مخزن رقم','G30','fromStore',''],['الي مخزن رقم','G31','toStore','محطة تداول\nالخردة'],['من رصيف رقم','G32','fromQuay',''],['الي رصيف رقم','G33','toQuay',''],['ملاحظات اخرى','G34','notes','معدل']];
 function setCell(x,ref,v){
   const re=new RegExp('<c r="'+ref+'"([^>]*?)(?:/>|>[\\s\\S]*?</c>)');
   if(!re.test(x))throw new Error('خانة '+ref+' مش موجودة في قالب الإكسيل');
@@ -166,18 +166,16 @@ function buildWinch(S,c){
 /* ---------- state ---------- */
 const XL_DEF=()=>{const o={};XL_FIELDS.forEach(([l,r,k,d])=>{o[k]=d});return o};
 const newWinch=(name,qty)=>Object.assign(XL_DEF(),{name:name||'',qty:qty||''});
-const DEF={vessel:'BERGE YOTEI',customer:'حديد المصريين',vq:'42713.631',date:'2026-12-06',st:33,avg:22,
- holds:[8000,9000,9000,9000,7713.631],
- wheel:[
-  {name:'اشرف العبد',holds:[1,2],survey:{n:5},blocks:20.28,jahat:[{label:'المقاول ابراهيم يونس',n:120}]},
-  {name:'عادل الخليجي',holds:[3],jahat:[{label:'سي بورت او شركة دوتش',n:77}]},
-  {name:'السيد الجميل',holds:[4,5],survey:{n:4}}],
- exc:[{name:'محمود حجازى',holds:[1,2]},{name:'صبري حجازى',holds:[3,4,5]}],
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const DEF={vessel:'',customer:'',vq:'',date:todayISO(),st:33,avg:22,
+ holds:[0,0,0,0,0],
+ wheel:[{name:'اشرف العبد',holds:[]},{name:'عادل الخليجي',holds:[]},{name:'السيد الجميل',holds:[]}],
+ exc:[{name:'محمود حجازى',holds:[]},{name:'صبري حجازى',holds:[]}],
  grab:[],
- winch:[Object.assign(newWinch('منصور علي','42713.631'),{reward:'12640',rewardWhy:'بسبب فرق اسعار اليوميات'}),newWinch(),newWinch(),newWinch(),newWinch()]};
-let S;try{S=JSON.parse(localStorage.getItem('memo_v2')||'null')}catch(e){}
+ winch:[newWinch(),newWinch(),newWinch(),newWinch(),newWinch()]};
+let S;try{S=JSON.parse(localStorage.getItem('memo_v3')||'null')}catch(e){}
 if(!S||!S.holds)S=JSON.parse(JSON.stringify(DEF));
-const persist=()=>{try{localStorage.setItem('memo_v2',JSON.stringify(S))}catch(e){}};
+const persist=()=>{try{localStorage.setItem('memo_v3',JSON.stringify(S))}catch(e){}};
 /* ---------- UI helpers ---------- */
 const h=(tag,attrs,...ch)=>{const e=document.createElement(tag);for(const k in attrs||{}){if(k==='class')e.className=attrs[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),attrs[k]);else if(k==='value')e.value=attrs[k];else e.setAttribute(k,attrs[k])}ch.flat().forEach(c=>e.append(c&&c.nodeType?c:document.createTextNode(c==null?'':c)));return e};
 let CALC=[];
@@ -258,7 +256,11 @@ function parsePlan(t){const out={holds:[]};
     const nums=[...rest.matchAll(/\d[\d.,]*[.,]\d{3}\b/g)].slice(0,labs.length).map(x=>normNum(x[0]));
     if(nums.length===labs.length)labs.forEach((l,i)=>out.holds[+l[1]-1]=nums[i])}
   if(!out.holds.length){[...t.matchAll(/hold\s*(\d)\s*total\W{0,4}(\d[\d.,]*\d)/gi)].forEach(x=>out.holds[+x[1]-1]=normNum(x[2]))}
-  out.holds=out.holds.filter(x=>x!=null&&isFinite(x));return out}
+  out.holds=out.holds.filter(x=>x!=null&&isFinite(x));
+  if(!out.holds.length&&out.total){ // خطة بديلة: أرقام متتالية مجموعها = كمية المركب
+    const nums=[...t.matchAll(/\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,3})?|\d{4,}(?:[.,]\d{1,3})?/g)].map(x=>{let s=x[0];const q=s.match(/[.,]/g)||[];if(q.length>1){const k=Math.max(s.lastIndexOf('.'),s.lastIndexOf(','));s=s.slice(0,k).replace(/[.,]/g,'')+'.'+s.slice(k+1)}return normNum(s)}).filter(x=>isFinite(x)&&x>0&&x<out.total*0.98);
+    for(let L=Math.min(9,nums.length);L>=2&&!out.holds.length;L--)for(let i=nums.length-L;i>=0;i--){let sm=0;for(let j=0;j<L;j++)sm+=nums[i+j];if(Math.abs(sm-out.total)<0.0015){out.holds=nums.slice(i,i+L);out.guessed=1;break}}}
+  return out}
 async function pdfImages(buf){const u=new Uint8Array(buf),s=new TextDecoder('latin1').decode(u),res=[];let pos=0;
   while(true){const a=s.indexOf('stream',pos);if(a<0)break;pos=a+6;
     if(s.slice(a-3,a)==='end')continue;
@@ -282,6 +284,7 @@ async function readPlan(blob){
     const sum=p.holds.reduce((a,b)=>a+b,0),ok=p.total&&p.holds.length>=2&&Math.abs(sum-p.total)<0.0015;
     const det=document.createElement('details');det.innerHTML='<summary>النص اللي اتقرا</summary>';const pre=document.createElement('pre');pre.className='pv';pre.textContent=txt;det.append(pre);
     planMsg(p.total||p.holds.length?(`اتقرا: كمية المركب ${p.total?fmt(p.total):'—'} | العنابر: ${p.holds.length?p.holds.map(fmt).join(' / '):'—'}. ${ok?'المجموع مطابق ✔':'راجع الأرقام وصحّحها لو فيه غلط'}`):'مقدرتش ألاقي أرقام واضحة في الصورة، اكتبها يدوي من تحت',ok?'ok':'warn');
+    if(p.guessed){const rv=h('button',{onclick:()=>{S.holds.reverse();persist();init()}},'اعكس ترتيب العنابر');$('#planmsg').append(' ترتيب العنابر تخميني من الأرقام: ',rv)}
     $('#planmsg').append(det)}
   catch(e){planMsg(e.message,'bad')}}
 $('#planfile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const th=$('#planthumbs');th.innerHTML='';
