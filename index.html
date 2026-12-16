@@ -167,15 +167,15 @@ function buildWinch(S,c){
 const XL_DEF=()=>{const o={};XL_FIELDS.forEach(([l,r,k,d])=>{o[k]=d});return o};
 const newWinch=(name,qty)=>Object.assign(XL_DEF(),{name:name||'',qty:qty||''});
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const DEF={vessel:'',customer:'',vq:'',date:todayISO(),st:33,avg:22,
+const DEF={vessel:'',customer:'',vq:'',date:todayISO(),st:33,avg:0,
  holds:[0,0,0,0,0],
  wheel:[{name:'اشرف العبد',holds:[]},{name:'عادل الخليجي',holds:[]},{name:'السيد الجميل',holds:[]}],
  exc:[{name:'محمود حجازى',holds:[]},{name:'صبري حجازى',holds:[]}],
  grab:[],
  winch:[newWinch(),newWinch(),newWinch(),newWinch(),newWinch()]};
-let S;try{S=JSON.parse(localStorage.getItem('memo_v3')||'null')}catch(e){}
+let S;try{S=JSON.parse(localStorage.getItem('memo_v4')||'null')}catch(e){}
 if(!S||!S.holds)S=JSON.parse(JSON.stringify(DEF));
-const persist=()=>{try{localStorage.setItem('memo_v3',JSON.stringify(S))}catch(e){}};
+const persist=()=>{try{localStorage.setItem('memo_v4',JSON.stringify(S))}catch(e){}};
 /* ---------- UI helpers ---------- */
 const h=(tag,attrs,...ch)=>{const e=document.createElement(tag);for(const k in attrs||{}){if(k==='class')e.className=attrs[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),attrs[k]);else if(k==='value')e.value=attrs[k];else e.setAttribute(k,attrs[k])}ch.flat().forEach(c=>e.append(c&&c.nodeType?c:document.createTextNode(c==null?'':c)));return e};
 let CALC=[];
@@ -186,8 +186,8 @@ function field(label,obj,key,opt={}){const i=h('input',{type:opt.type||'text',st
 function sub(obj,key){if(!obj[key]||typeof obj[key]!=='object')obj[key]={};return obj[key]}
 function cntRow(label,o,dflt,fixedAvg){ // عدد × وزن = إجمالي
   const n=h('input',{type:'number',step:'any',placeholder:'العدد',value:o.n==null?'':o.n,oninput:e=>{o.n=e.target.value;persist();refresh()}});
-  const w=fixedAvg?calc('span',()=>fmt(num(S.avg)),'wt'):h('input',{type:'number',step:'any',class:'wi',placeholder:fmt(num(dflt())),value:o.w==null?'':o.w,oninput:e=>{o.w=e.target.value;persist();refresh()}});
-  if(!fixedAvg)CALC.push([w,()=>{w.placeholder=fmt(num(dflt()));return w.value}]);
+  const w=fixedAvg?calc('span',()=>fmt(num(S.avg)),'wt'):h('input',{type:'number',step:'any',class:'wi',placeholder:num(dflt())>0?fmt(num(dflt())):'',value:o.w==null?'':o.w,oninput:e=>{o.w=e.target.value;persist();refresh()}});
+  if(!fixedAvg)CALC.push([w,()=>{w.placeholder=num(dflt())>0?fmt(num(dflt())):'';return w.value}]);
   const tot=calc('b',()=>{const ww=fixedAvg?num(S.avg):(blank(o.w)?num(dflt()):num(o.w));return num(o.n)>0?fmt(r3(num(o.n)*ww))+' طن':''},'tot');
   return h('div',{class:'crow'},h('span',{class:'cl'},label),n,h('span',null,'×'),w,h('span',null,'='),tot)}
 function holdPick(c){const box=h('div',{class:'holds'},h('span',null,'العنابر:'));
@@ -320,7 +320,7 @@ function sheetStats(rows){const hdr=rows[0]||[];let qi=hdr.findIndex(x=>/loaded|
   let n=0,t=0;rows.slice(1).forEach(r=>{const q=r[qi];if(typeof q==='number'&&q>0&&r[ti]!=null&&String(r[ti]).trim()!==''){n++;t+=q}});return {n,t:r3(t)}}
 $('#xlfile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const box=$('#xlmsg');
   try{const sh=await readSheets(await f.arrayBuffer());const dsh=sh.find(s=>/مباشر/.test(s.name)),ssh=sh.find(s=>/مساح/.test(s.name));const parts=[];let cls='ok';
-    if(dsh){const s=sheetStats(dsh.rows);if(s.n>0){S.avg=r3(s.t/s.n);parts.push(`المباشر: ${s.n} نقلة، ${fmt(s.t)} طن، متوسط النقلة ${fmt(S.avg)}`)}else{parts.push('شيت المباشر مفيهوش نقلات');cls='warn'}}else{parts.push('مفيش شيت اسمه المباشر');cls='warn'}
+    if(dsh){const s=sheetStats(dsh.rows);if(s.n>0){S.avg=r3(s.t/s.n);parts.push(`المباشر: ${s.n} نقلة، ${fmt(s.t)} طن، متوسط النقلة ${fmt(S.avg)}`)}else{S.avg=0;parts.push('شيت المباشر مفيهوش نقلات، فمتوسط النقلة = 0');cls='warn'}}else{parts.push('مفيش شيت اسمه المباشر');cls='warn'}
     if(ssh){const s=sheetStats(ssh.rows);parts.push(`المساح: ${s.n} جرار، ${fmt(s.t)} طن`+(s.n?` (اللي بيتحسب بوزن ${fmt(S.st)} للجرار = ${fmt(s.n*num(S.st))})`:''))}else{parts.push('مفيش شيت اسمه المساح');cls='warn'}
     persist();init();box.className='m '+cls;box.textContent=parts.join(' | ')}
   catch(err){box.className='m bad';box.textContent='مقدرتش أقرا الإكسيل: '+err.message}});
