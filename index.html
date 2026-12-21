@@ -18,7 +18,7 @@ button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--bd);
 .m{padding:6px 10px;border-radius:7px;margin:4px 0;font-size:13px}.m.ok{color:var(--ok)}.m.warn{color:var(--wr);background:rgba(224,160,64,.12)}.m.bad{color:var(--bad);background:rgba(192,57,43,.12)}
 .bar{position:sticky;bottom:0;background:var(--bg);padding:10px 0;display:flex;gap:10px;border-top:1px solid var(--bd);margin-top:20px}
 .b4{border-color:var(--ac);color:var(--ac)}.up{margin-top:12px}.ur{margin-top:10px}.fl{display:block;font-size:13px;color:var(--mut)}.th{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.th img{height:110px;border:2px solid var(--bd);border-radius:6px;cursor:pointer}.th img.sel{border-color:var(--ac)}
-.crow{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}.crow .cl{width:90px;font-size:13px}.crow input{width:100px}.crow input.wi{width:80px}.crow input.ji{width:190px}.tot{color:var(--ok)}.wt{min-width:50px;text-align:center;color:var(--mut)}.net{margin-top:10px;font-weight:bold}
+.capn{font-size:.78rem;color:#0f5c63;font-weight:700}.crow{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}.crow .cl{width:90px;font-size:13px}.crow input{width:100px}.crow input.wi{width:80px}.crow input.ji{width:190px}.tot{color:var(--ok)}.wt{min-width:50px;text-align:center;color:var(--mut)}.net{margin-top:10px;font-weight:bold}
 .bar .b2{padding:10px 18px;font-size:15px}details{margin-top:10px}summary{cursor:pointer;color:var(--ac)}
 </style></head><body><main>
 <div style="font-size:.85rem;opacity:.8;margin:0 0 6px">Mohamed Ali Elhessy · Senior Admin Coordinator</div>
@@ -141,7 +141,7 @@ function buildGrab(S,c){
   setP(ps[0],`برجاء صرف كمية مركب ${S.vessel} لصالح المهندس ${c.name.trim()} كالاتي :`);
   setP(ps[1],`علي مركب حديد خرده ${S.vessel}`);
   setP(ps[2],`العميل :- ${S.customer}`);
-  setP(ps[3],`كمية المقاول = ${fmt(num(c.qty))} طن`);
+  setP(ps[3],`كمية المقاول${(c.holds||[]).length?' من عنبر ('+(c.holds||[]).slice().sort().join('.')+')':''} = ${fmt(num(c.qty))} طن`);
   saveDoc(t,d);return {t}}
 const XL_FIELDS=[ // [label, cell, key, default, numeric]
  ['نوع البضاعة','G12','cargo','حديد خرده'],['نوع العملية','G13','op','مقاول وناشيين'],['نوع العملية ( شحن )','G14','load',''],
@@ -163,7 +163,7 @@ function buildWinch(S,c){
   x=setCell(x,'I4',xlSerial(S.date));
   x=setCell(x,'G9',S.vessel);x=setCell(x,'G10',S.customer);x=setCell(x,'G11',c.name.trim());
   x=setCell(x,'G18',r3(num(S.vq)));x=setCell(x,'G19',r3(num(c.qty)));
-  XL_FIELDS.forEach(([l,ref,k,df,isn])=>{const val=c[k];x=setCell(x,ref,(isn&&String(val||'').trim()!==''&&isFinite(num(val)))?num(val):v(val))});
+  XL_FIELDS.forEach(([l,ref,k,df,isn])=>{let val=c[k];if(k==='notes'&&(c.holds||[]).length)val=(String(c.notes||'').trim()?String(c.notes).trim()+' — ':'')+'من عنبر ('+(c.holds||[]).slice().sort().join('.')+')';x=setCell(x,ref,(isn&&String(val||'').trim()!==''&&isFinite(num(val)))?num(val):v(val))});
   t.files['xl/worksheets/sheet1.xml']=TE.encode(x);return {t}}
 /* ---------- state ---------- */
 const XL_DEF=()=>{const o={};XL_FIELDS.forEach(([l,r,k,d])=>{o[k]=d});return o};
@@ -186,12 +186,16 @@ function refresh(){CALC.forEach(([e,fn])=>{e.textContent=fn()});renderChecks()}
 function field(label,obj,key,opt={}){const i=h('input',{type:opt.type||'text',step:'any',value:obj[key]==null?'':obj[key],placeholder:opt.ph||'',oninput:e=>{obj[key]=e.target.value;persist();refresh()}});
   return h('label',{class:'f'+(opt.wide?' wide':'')},h('span',null,label),i)}
 function sub(obj,key){if(!obj[key]||typeof obj[key]!=='object')obj[key]={};return obj[key]}
-function cntRow(label,o,dflt,fixedAvg){ // عدد × وزن = إجمالي
-  const n=h('input',{type:'number',step:'any',placeholder:'العدد',value:o.n==null?'':o.n,oninput:e=>{o.n=e.target.value;persist();refresh()}});
+function capTot(key){return S.cnt&&S.cnt[key]!=null?S.cnt[key]:null}
+function capUsed(key,except){return S.wheel.reduce((a,c)=>a+(c===except?0:num((c[key]||{}).n)),0)}
+function capLeft(key,c){const t=capTot(key);return t==null?null:r3(t-capUsed(key,c))}
+const CAPLAB={survey:'المساح',direct:'المباشر'};
+function cntRow(label,o,dflt,fixedAvg,capKey,cc){ // عدد × وزن = إجمالي
+  const n=h('input',{type:'number',step:'any',placeholder:'العدد',value:o.n==null?'':o.n,oninput:e=>{let v=e.target.value;if(capKey){const L=capLeft(capKey,cc);if(L!=null&&num(v)>L){v=String(Math.max(L,0));e.target.value=v}}o.n=v;persist();refresh()}});
   const w=fixedAvg?calc('span',()=>fmt(num(S.avg)),'wt'):h('input',{type:'number',step:'any',class:'wi',placeholder:num(dflt())>0?fmt(num(dflt())):'',value:o.w==null?'':o.w,oninput:e=>{o.w=e.target.value;persist();refresh()}});
   if(!fixedAvg)CALC.push([w,()=>{w.placeholder=num(dflt())>0?fmt(num(dflt())):'';return w.value}]);
   const tot=calc('b',()=>{const ww=fixedAvg?num(S.avg):(blank(o.w)?num(dflt()):num(o.w));return num(o.n)>0?fmt(r3(num(o.n)*ww))+' طن':''},'tot');
-  return h('div',{class:'crow'},h('span',{class:'cl'},label),n,h('span',null,'×'),w,h('span',null,'='),tot)}
+  const row=h('div',{class:'crow'},h('span',{class:'cl'},label),n,h('span',null,'×'),w,h('span',null,'='),tot);if(capKey)row.append(calc('small',()=>{const t=capTot(capKey);if(t==null)return '';const L=capLeft(capKey,cc);return ' المتاح '+fmt(Math.max(L,0))+' من '+fmt(t)+' (حسب الشيت)'},'capn'));return row}
 function holdPick(c){const box=h('div',{class:'holds'},h('span',null,'العنابر:'));
   S.holds.forEach((q,idx)=>{const i=idx+1;box.append(h('label',{class:'chk'},h('input',{type:'checkbox',...((c.holds||[]).includes(i)?{checked:''}:{}),onchange:e=>{c.holds=c.holds||[];if(e.target.checked){if(!c.holds.includes(i))c.holds.push(i)}else c.holds=c.holds.filter(x=>x!==i);c.holds.sort();persist();refresh()}}),` ${i} (${fmt(num(q))})`))});
   box.append(calc('b',()=>(c.holds||[]).length?'الإجمالي: '+fmt(wGross(S,c))+' طن':'','tot'));return box}
@@ -205,6 +209,8 @@ const makers={
   winch:{title:'مقاولين الونشين',ext:'xlsx',build:c=>buildWinch(S,c),kind:'ونشين'}};
 function validContractor(k,c){if(!c.name||!c.name.trim())return 'اكتب اسم المقاول';
   if((k==='wheel'||k==='exc')&&!(c.holds||[]).length)return 'اختار العنابر';
+  if(k==='wheel'){for(const key of ['survey','direct']){const L=capLeft(key,c);if(L!=null&&num((c[key]||{}).n)>L+0.0001)return 'عدد '+CAPLAB[key]+' أكبر من اللي في الشيت (المتاح '+fmt(Math.max(L,0))+')'}}
+  if((k==='grab'||k==='winch')&&(c.holds||[]).length&&num(c.qty)>wGross(S,c)+0.0015)return 'الكمية أكبر من مجموع العنابر المختارة ('+fmt(wGross(S,c))+')';
   if(k==='wheel'&&wCalc(S,c).net<0)return 'الصافي سالب';
   if(k==='grab'&&!(num(c.qty)>0))return 'اكتب الكمية';if(k==='winch'&&!(num(c.qty)>0))return 'اكتب كمية المقاول';return ''}
 function gen(k,c){const m=makers[k];const bad=validContractor(k,c);if(bad)throw new Error((c.name||'')+': '+bad);return dl(fname(m.kind,c,m.ext),m.build(c),m.ext)}
@@ -212,9 +218,9 @@ function memoData(k,c){
   if(k==='wheel'){const L=wheelLines(S,c);return {subject:`مركب ${S.vessel}`,lines:[{t:L.head,b:1},{t:L.cust},...L.bul.map(t=>({t,li:1}))]}}
   if(k==='exc'){const g=(c.holds||[]).reduce((a,i)=>a+num(S.holds[i-1]),0),hs=(c.holds||[]).slice().sort().join('.');
     return {subject:`حفارات المقاول / ${c.name.trim()}`,lines:[{t:`نحيط سيادتكم علما بان المقاول / ${c.name.trim()} عمل على مركب ${S.customer} .`,b:1},{t:`${S.vessel} = ${fmtR(num(S.vq))} طن`,b:1,big:1},{t:`كمية المقاول ع (${hs}) = ${fmtR(g)} طن`,b:1,big:1}],extra:1}}
-  if(k==='grab')return {subject:`كباش المهندس / ${c.name.trim()} ${S.vessel}`,lines:[{t:`برجاء صرف كمية مركب ${S.vessel} لصالح المهندس ${c.name.trim()} كالاتي :`,b:1,big:1},{t:`علي مركب حديد خرده ${S.vessel}`,b:1,big:1},{t:`العميل :- ${S.customer}`,b:1,big:1},{t:`كمية المقاول = ${fmt(num(c.qty))} طن`,b:1,big:1}]}
+  if(k==='grab')return {subject:`كباش المهندس / ${c.name.trim()} ${S.vessel}`,lines:[{t:`برجاء صرف كمية مركب ${S.vessel} لصالح المهندس ${c.name.trim()} كالاتي :`,b:1,big:1},{t:`علي مركب حديد خرده ${S.vessel}`,b:1,big:1},{t:`العميل :- ${S.customer}`,b:1,big:1},{t:`كمية المقاول${(c.holds||[]).length?' من عنبر ('+(c.holds||[]).slice().sort().join('.')+')':''} = ${fmt(num(c.qty))} طن`,b:1,big:1}]}
   return null}
-function preview(k,c){try{if(k==='winch')return `كمية المقاول = ${fmt(num(c.qty))} طن`;const d=memoData(k,c);return d.lines.map(x=>x.t).join('\n')}catch(e){return ''}}
+function preview(k,c){try{if(k==='winch')return `كمية المقاول${(c.holds||[]).length?' من عنبر ('+(c.holds||[]).slice().sort().join('.')+')':''} = ${fmt(num(c.qty))} طن`;const d=memoData(k,c);return d.lines.map(x=>x.t).join('\n')}catch(e){return ''}}
 function card(k,i){const c=S[k][i];const el=h('div',{class:'card'});
   const head=h('div',{class:'ch'},h('b',null,c.name||'(بدون اسم)'),h('span',{class:'sp'}),
     h('button',{class:'b2',onclick:()=>{try{const r=gen(k,c);save(r.blob,r.name)}catch(e){alert(e.message)}}},k==='winch'?'تنزيل Excel':'تنزيل Word'),
@@ -222,9 +228,9 @@ function card(k,i){const c=S[k][i];const el=h('div',{class:'card'});
     h('button',{class:'b3',onclick:()=>{if(confirm('تمسح '+(c.name||'المقاول')+'؟')){S[k].splice(i,1);persist();render()}}},'مسح'));
   el.append(head);const g=h('div',{class:'grid'});
   g.append(field(k==='grab'?'اسم المهندس':'اسم المقاول',c,'name',{wide:1}));el.append(g);
-  if(k==='wheel'||k==='exc')el.append(holdPick(c));
+  if(k==='wheel'||k==='exc'||k==='grab'||k==='winch')el.append(holdPick(c));
   if(k==='wheel'){
-    el.append(cntRow('المساح',sub(c,'survey'),()=>S.st),cntRow('المباشر',sub(c,'direct'),null,true),cntRow('تاج ماستر',sub(c,'tag'),()=>S.avg),cntRow('عجل الشركة',sub(c,'comp'),()=>S.avg));
+    el.append(cntRow('المساح',sub(c,'survey'),()=>S.st,false,'survey',c),cntRow('المباشر',sub(c,'direct'),null,true,'direct',c),cntRow('تاج ماستر',sub(c,'tag'),()=>S.avg),cntRow('عجل الشركة',sub(c,'comp'),()=>S.avg));
     const box=h('div',{class:'dir'},h('b',null,'جهات (مقاول فرعي: سيبورت، دويتش، ابراهيم يونس…)'));
     (c.jahat=c.jahat||[]).forEach((j,jx)=>{const r=cntRow('',j,()=>S.avg);r.firstChild.replaceWith(h('input',{class:'ji',placeholder:'اسم الجهة',value:j.label||'',oninput:e=>{j.label=e.target.value;persist();refresh()}}));r.append(h('button',{class:'b3',onclick:()=>{c.jahat.splice(jx,1);persist();render()}},'×'));box.append(r)});
     box.append(h('button',{class:'b2',onclick:()=>{c.jahat.push({label:'',n:''});persist();render()}},'+ إضافة جهة'));el.append(box);
@@ -243,6 +249,9 @@ function renderChecks(){const box=$('#checks');box.innerHTML='';const msgs=[];
     if(dup.length)msgs.push(['warn',`${lab}: عنبر ${dup.join('، ')} متكرر عند أكتر من مقاول`]);
     if(!free.length&&!dup.length)msgs.push(['ok',`${lab}: كل العنابر موزعة صح`])});
   {const sk=skippedList();if(sk.length)msgs.push(['warn','مقاولين مش هيدخلوا في الطباعة والتنزيل لأن مفيش عنابر أو كمية متسجلة لهم: '+sk.join('، ')])}
+  ['survey','direct'].forEach(key=>{const t=capTot(key);if(t==null)return;const u=capUsed(key,null);if(u>t+0.0001)msgs.push(['bad',`${CAPLAB[key]}: المسجّل ${fmt(u)} أكتر من اللي في الشيت ${fmt(t)}`]);else msgs.push([Math.abs(u-t)<0.0001?'ok':'warn',`${CAPLAB[key]}: ${fmt(u)} من ${fmt(t)} (فاضل ${fmt(r3(t-u))})`])});
+  ['grab','winch'].forEach(k=>{const by={};S[k].forEach(c=>{if((c.holds||[]).length===1)by[c.holds[0]]=(by[c.holds[0]]||0)+num(c.qty)});Object.keys(by).forEach(i=>{const cap=num(S.holds[i-1]);if(by[i]>cap+0.0015)msgs.push(['bad',`${makers[k].title}: مجموع كميات المقاولين على عنبر ${i} (${fmt(by[i])}) أكبر من العنبر (${fmt(cap)})`])})});
+  ['grab','winch'].forEach(k=>S[k].forEach(c=>{if((c.holds||[]).length&&num(c.qty)>wGross(S,c)+0.0015)msgs.push(['bad',`${c.name||'(بدون اسم)'}: الكمية ${fmt(num(c.qty))} أكبر من العنابر المختارة ${fmt(wGross(S,c))}`])}));
   S.wheel.forEach(c=>{try{if(wCalc(S,c).net<0)msgs.push(['bad',`${c.name}: الصافي سالب`])}catch(e){}});
   msgs.forEach(([t,m])=>box.append(h('div',{class:'m '+t},m)))}
 function render(){CALC=[];
@@ -322,9 +331,9 @@ async function readSheets(buf){const F=await unzipAll(buf),P=x=>new DOMParser().
 function sheetStats(rows){const hdr=rows[0]||[];let qi=hdr.findIndex(x=>/loaded|qty/i.test(String(x||'')));if(qi<0)qi=5;let ti=hdr.findIndex(x=>/^truck$/i.test(String(x||'').trim()));if(ti<0)ti=3;
   let n=0,t=0;rows.slice(1).forEach(r=>{const q=r[qi];if(typeof q==='number'&&q>0&&r[ti]!=null&&String(r[ti]).trim()!==''){n++;t+=q}});return {n,t:r3(t)}}
 $('#xlfile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const box=$('#xlmsg');
-  try{const sh=await readSheets(await f.arrayBuffer());const dsh=sh.find(s=>/مباشر/.test(s.name)),ssh=sh.find(s=>/مساح/.test(s.name));const parts=[];let cls='ok';
-    if(dsh){const s=sheetStats(dsh.rows);if(s.n>0){S.avg=r3(s.t/s.n);parts.push(`المباشر: ${s.n} نقلة، ${fmt(s.t)} طن، متوسط النقلة ${fmt(S.avg)}`)}else{S.avg=0;parts.push('شيت المباشر مفيهوش نقلات، فمتوسط النقلة = 0');cls='warn'}}else{parts.push('مفيش شيت اسمه المباشر');cls='warn'}
-    if(ssh){const s=sheetStats(ssh.rows);parts.push(`المساح: ${s.n} جرار، ${fmt(s.t)} طن`+(s.n?` (اللي بيتحسب بوزن ${fmt(S.st)} للجرار = ${fmt(s.n*num(S.st))})`:''))}else{parts.push('مفيش شيت اسمه المساح');cls='warn'}
+  try{const sh=await readSheets(await f.arrayBuffer());const dsh=sh.find(s=>/مباشر/.test(s.name)),ssh=sh.find(s=>/مساح/.test(s.name));const parts=[];let cls='ok';S.cnt={};
+    if(dsh){const s=sheetStats(dsh.rows);S.cnt.direct=s.n;if(s.n>0){S.avg=r3(s.t/s.n);parts.push(`المباشر: ${s.n} نقلة، ${fmt(s.t)} طن، متوسط النقلة ${fmt(S.avg)}`)}else{S.avg=0;parts.push('شيت المباشر مفيهوش نقلات، فمتوسط النقلة = 0');cls='warn'}}else{parts.push('مفيش شيت اسمه المباشر');cls='warn'}
+    if(ssh){const s=sheetStats(ssh.rows);S.cnt.survey=s.n;parts.push(`المساح: ${s.n} جرار، ${fmt(s.t)} طن`+(s.n?` (اللي بيتحسب بوزن ${fmt(S.st)} للجرار = ${fmt(s.n*num(S.st))})`:''))}else{parts.push('مفيش شيت اسمه المساح');cls='warn'}
     persist();init();box.className='m '+cls;box.textContent=parts.join(' | ')}
   catch(err){box.className='m bad';box.textContent='مقدرتش أقرا الإكسيل: '+err.message}});
 /* ---------- print / PDF ---------- */
