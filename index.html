@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مولّد المذكرات</title>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مذكرات عملاء | Client Memos</title>
 <style>
 :root{--bg:#f4f6f8;--card:#fff;--tx:#1b2430;--mut:#667;--bd:#d5dbe3;--ac:#0b6e8a;--ok:#1a7f4b;--wr:#b26a00;--bad:#c0392b}
 @media(prefers-color-scheme:dark){:root{--bg:#10171c;--card:#18222a;--tx:#e6edf2;--mut:#93a1ad;--bd:#2a3844;--ac:#4fb3d1;--ok:#4cc38a;--wr:#e0a040;--bad:#ef7a6c}}
@@ -21,7 +21,8 @@ button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--bd);
 .crow{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}.crow .cl{width:90px;font-size:13px}.crow input{width:100px}.crow input.wi{width:80px}.crow input.ji{width:190px}.tot{color:var(--ok)}.wt{min-width:50px;text-align:center;color:var(--mut)}.net{margin-top:10px;font-weight:bold}
 .bar .b2{padding:10px 18px;font-size:15px}details{margin-top:10px}summary{cursor:pointer;color:var(--ac)}
 </style></head><body><main>
-<h1>مولّد المذكرات <small>بيشتغل أوفلاين، ومفيش حاجة بتتبعت لأي حته</small></h1>
+<div style="font-size:.85rem;opacity:.8;margin:0 0 6px">Mohamed Ali Elhessy · Senior Admin Coordinator</div>
+<h1>مذكرات عملاء <span dir="ltr" style="font-weight:600">· Client Memos</span> <small>بيشتغل أوفلاين، ومفيش حاجة بتتبعت لأي حته</small></h1>
 <div class="top" id="top"></div>
 <div class="top up"><b>رفع الملفات</b><div class="ur"><label class="fl">الكارجو بلان (PDF أو صورة) <input type="file" id="planfile" accept="application/pdf,image/*"></label><div id="planmsg" class="m"></div><div id="planthumbs" class="th"></div></div>
 <div class="ur"><label class="fl">شيت المباشر والمساح (Excel) <input type="file" id="xlfile" accept=".xlsx"></label><div id="xlmsg" class="m"></div></div></div>
@@ -240,6 +241,7 @@ function renderChecks(){const box=$('#checks');box.innerHTML='';const msgs=[];
     if(free.length)msgs.push(['warn',`${lab}: عنبر ${free.join('، ')} مش متوزع على حد`]);
     if(dup.length)msgs.push(['warn',`${lab}: عنبر ${dup.join('، ')} متكرر عند أكتر من مقاول`]);
     if(!free.length&&!dup.length)msgs.push(['ok',`${lab}: كل العنابر موزعة صح`])});
+  {const sk=skippedList();if(sk.length)msgs.push(['warn','مقاولين مش هيدخلوا في الطباعة والتنزيل لأن مفيش عنابر أو كمية متسجلة لهم: '+sk.join('، ')])}
   S.wheel.forEach(c=>{try{if(wCalc(S,c).net<0)msgs.push(['bad',`${c.name}: الصافي سالب`])}catch(e){}});
   msgs.forEach(([t,m])=>box.append(h('div',{class:'m '+t},m)))}
 function render(){CALC=[];
@@ -355,7 +357,9 @@ function docHTML(list){return `<!doctype html><html lang="ar" dir="rtl"><head><m
 function printMemos(list){const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
   f.onload=()=>setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){alert('الطباعة مش شغالة: '+e.message)}setTimeout(()=>f.remove(),120000)},400);f.srcdoc=docHTML(list)}
 /* ---------- init ---------- */
-function allList(){const l=[];['wheel','exc','grab','winch'].forEach(k=>S[k].forEach(c=>{if(blank(c.name)&&!(k!=='winch'&&(c.holds||[]).length))return;l.push([k,c])}));return l}
+function isUsed(k,c){return (k==='wheel'||k==='exc')?(c.holds||[]).length>0:(!blank(c.name)&&num(c.qty)>0)}
+function allList(){const l=[];['wheel','exc','grab','winch'].forEach(k=>S[k].forEach(c=>{if(!isUsed(k,c))return;l.push([k,c])}));return l}
+function skippedList(){const l=[];['wheel','exc','grab','winch'].forEach(k=>S[k].forEach(c=>{if(!isUsed(k,c)&&!blank(c.name))l.push(makers[k].title.replace('مقاولين ','')+': '+c.name.trim())}));return l}
 function init(){
   const top=$('#top');top.innerHTML='';
   const g=h('div',{class:'grid'});
