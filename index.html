@@ -331,11 +331,21 @@ async function readSheets(buf){const F=await unzipAll(buf),P=x=>new DOMParser().
   return out}
 function sheetStats(rows){const hdr=rows[0]||[];let qi=hdr.findIndex(x=>/loaded|qty/i.test(String(x||'')));if(qi<0)qi=5;let ti=hdr.findIndex(x=>/^truck$/i.test(String(x||'').trim()));if(ti<0)ti=3;
   let n=0,t=0;rows.slice(1).forEach(r=>{const q=r[qi];if(typeof q==='number'&&q>0&&r[ti]!=null&&String(r[ti]).trim()!==''){n++;t+=q}});return {n,t:r3(t)}}
+function xlSummary(){const box=$('#xlmsg'),I=S.info||{};if(!box||!(I.direct||I.survey))return;
+  const d=I.direct,u=I.survey,E=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const th='style="text-align:start;padding:5px 10px;border-bottom:1px solid #cfd8dc;background:#eef4f5"',td='style="padding:5px 10px;border-bottom:1px solid #e3e8ea"';
+  let h2='<b>راجع الأرقام اللي اتقرت من الشيت:</b><table style="border-collapse:collapse;margin:6px 0;font-size:.92rem;width:100%;max-width:640px">';
+  if(d){h2+=`<tr><th ${th} colspan="2">المباشر</th></tr><tr><td ${td}>عدد النقلات (العربيات)</td><td ${td}><b>${fmt(d.n)}</b></td></tr><tr><td ${td}>إجمالي الكمية</td><td ${td}><b>${fmt(d.t)} طن</b></td></tr><tr><td ${td}>متوسط النقلة</td><td ${td}><b>${d.n?fmt(r3(d.t/d.n)):'0'} طن</b></td></tr>`}
+  else h2+=`<tr><td ${td} colspan="2">مفيش شيت اسمه المباشر</td></tr>`;
+  if(u){const w=num(S.st),calcT=r3(u.n*w),avgSheet=u.n?r3(u.t/u.n):0,diff=r3(u.t-calcT);
+    h2+=`<tr><th ${th} colspan="2">المساح</th></tr><tr><td ${td}>عدد الجرارات (العربيات)</td><td ${td}><b>${fmt(u.n)}</b></td></tr><tr><td ${td}>إجمالي الكمية حسب الشيت</td><td ${td}><b>${fmt(u.t)} طن</b></td></tr><tr><td ${td}>متوسط الجرار حسب الشيت</td><td ${td}><b>${fmt(avgSheet)} طن</b></td></tr><tr><td ${td}>وزن الجرار المستخدم في المذكرات</td><td ${td}><b>${fmt(w)} طن</b> → الكمية بالوزن ده = <b>${fmt(calcT)} طن</b>${Math.abs(diff)>0.0015?` <span style="color:#b3261e">(فرق ${fmt(diff)} عن الشيت)</span>`:' ✓'}</td></tr>`}
+  else h2+=`<tr><td ${td} colspan="2">مفيش شيت اسمه المساح</td></tr>`;
+  box.className='m ok';box.innerHTML=h2+'</table>'}
 $('#xlfile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const box=$('#xlmsg');
-  try{const sh=await readSheets(await f.arrayBuffer());const dsh=sh.find(s=>/مباشر/.test(s.name)),ssh=sh.find(s=>/مساح/.test(s.name));const parts=[];let cls='ok';S.cnt={};
-    if(dsh){const s=sheetStats(dsh.rows);S.cnt.direct=s.n;if(s.n>0){S.avg=r3(s.t/s.n);parts.push(`المباشر: ${s.n} نقلة، ${fmt(s.t)} طن، متوسط النقلة ${fmt(S.avg)}`)}else{S.avg=0;parts.push('شيت المباشر مفيهوش نقلات، فمتوسط النقلة = 0');cls='warn'}}else{parts.push('مفيش شيت اسمه المباشر');cls='warn'}
-    if(ssh){const s=sheetStats(ssh.rows);S.cnt.survey=s.n;parts.push(`المساح: ${s.n} جرار، ${fmt(s.t)} طن`+(s.n?` (اللي بيتحسب بوزن ${fmt(S.st)} للجرار = ${fmt(s.n*num(S.st))})`:''))}else{parts.push('مفيش شيت اسمه المساح');cls='warn'}
-    persist();init();box.className='m '+cls;box.textContent=parts.join(' | ')}
+  try{const sh=await readSheets(await f.arrayBuffer());const dsh=sh.find(s=>/مباشر/.test(s.name)),ssh=sh.find(s=>/مساح/.test(s.name));const parts=[];let cls='ok';S.cnt={};S.info={};
+    if(dsh){const s=sheetStats(dsh.rows);S.cnt.direct=s.n;S.info.direct={n:s.n,t:s.t};if(s.n>0){S.avg=r3(s.t/s.n);parts.push(`المباشر: ${s.n} نقلة، ${fmt(s.t)} طن، متوسط النقلة ${fmt(S.avg)}`)}else{S.avg=0;parts.push('شيت المباشر مفيهوش نقلات، فمتوسط النقلة = 0');cls='warn'}}else{parts.push('مفيش شيت اسمه المباشر');cls='warn'}
+    if(ssh){const s=sheetStats(ssh.rows);S.cnt.survey=s.n;S.info.survey={n:s.n,t:s.t};parts.push(`المساح: ${s.n} جرار، ${fmt(s.t)} طن`+(s.n?` (اللي بيتحسب بوزن ${fmt(S.st)} للجرار = ${fmt(s.n*num(S.st))})`:''))}else{parts.push('مفيش شيت اسمه المساح');cls='warn'}
+    persist();init();box.className='m '+cls;if(S.info&&(S.info.direct||S.info.survey))xlSummary();else box.textContent=parts.join(' | ')}
   catch(err){box.className='m bad';box.textContent='مقدرتش أقرا الإكسيل: '+err.message}});
 /* ---------- print / PDF ---------- */
 const LOGO=(()=>{try{const e=TPL.exc.find(x=>/word\/media\/image1\.jpg$/.test(x[0]));return e?'data:image/jpeg;base64,'+e[1]:''}catch(e){return ''}})();
@@ -420,4 +430,4 @@ document.getElementById('newVes').addEventListener('click',function(){
   ['xlmsg','planmsg'].forEach(function(i){var e=document.getElementById(i);if(e){e.textContent='';e.className='m'}});
   var t=document.getElementById('planthumbs');if(t)t.innerHTML='';
   window.scrollTo(0,0)});
-</script></body></html>
+</script><script>xlSummary();</script></body></html>
