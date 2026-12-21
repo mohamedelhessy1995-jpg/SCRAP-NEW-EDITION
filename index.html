@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مذكرات عملاء | Client Memos</title>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f5c63"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="مذكرات عملاء"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="icon-192.png"><title>مذكرات عملاء | Client Memos</title>
 <style>
 :root{--bg:#f4f6f8;--card:#fff;--tx:#1b2430;--mut:#667;--bd:#d5dbe3;--ac:#0b6e8a;--ok:#1a7f4b;--wr:#b26a00;--bad:#c0392b}
 @media(prefers-color-scheme:dark){:root{--bg:#10171c;--card:#18222a;--tx:#e6edf2;--mut:#93a1ad;--bd:#2a3844;--ac:#4fb3d1;--ok:#4cc38a;--wr:#e0a040;--bad:#ef7a6c}}
@@ -22,6 +22,7 @@ button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--bd);
 .bar .b2{padding:10px 18px;font-size:15px}details{margin-top:10px}summary{cursor:pointer;color:var(--ac)}
 </style></head><body><main>
 <div style="font-size:.85rem;opacity:.8;margin:0 0 6px">Mohamed Ali Elhessy · Senior Admin Coordinator</div>
+<div id="instBar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px"><button id="instBtn" type="button" style="font:inherit;background:#0f5c63;color:#fff;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;font-weight:700">📲 تثبيت التطبيق على الموبايل</button><span id="instMsg" style="font-size:.85rem;line-height:1.7;flex:1;min-width:200px"></span></div>
 <h1>مذكرات عملاء <span dir="ltr" style="font-weight:600">· Client Memos</span> <small>بيشتغل أوفلاين، ومفيش حاجة بتتبعت لأي حته</small></h1>
 <div class="top" id="top"></div>
 <div class="top up"><b>رفع الملفات</b><div class="ur"><label class="fl">الكارجو بلان (PDF أو صورة) <input type="file" id="planfile" accept="application/pdf,image/*"></label><div id="planmsg" class="m"></div><div id="planthumbs" class="th"></div></div>
@@ -376,4 +377,29 @@ $('#all').addEventListener('click',()=>{try{const files=[],names=new Set();
 $('#allpdf').addEventListener('click',()=>{try{const l=allList();l.forEach(([k,c])=>{const bad=validContractor(k,c);if(bad)throw new Error((c.name||'')+': '+bad)});if(!l.length){alert('مفيش مذكرات جاهزة');return}printMemos(l)}catch(e){alert(e.message)}});
 init();
 
+</script><script>
+(function(){
+var $=function(i){return document.getElementById(i)},bar=$('instBar'),btn=$('instBtn'),msg=$('instMsg'),dp=null;
+var ua=navigator.userAgent||'',isIOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+var inApp=/FBAN|FBAV|Instagram|WhatsApp|Line\/|Telegram|Snapchat|Twitter|MicroMessenger|GSA\/|; wv\)|Messenger/i.test(ua);
+var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+if(standalone){bar.style.display='none';return}
+function say(t,bad){msg.style.color=bad?'#b3261e':'inherit';msg.innerHTML=t}
+if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;say('جاهز للتثبيت — دوس الزر.')});
+addEventListener('appinstalled',function(){say('✅ اتثبّت. دوّر على أيقونة "مذكرات عملاء" في شاشة الموبايل.');bar.style.opacity=.7});
+function problems(){return fetch('manifest.webmanifest',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(){return ''}).catch(function(){return 'ملف manifest.webmanifest مش مرفوع جنب index.html على GitHub — ارفع الملفات الستة كلهم في نفس المجلد.'})}
+btn.addEventListener('click',function(){
+  if(location.protocol==='file:'){say('الصفحة مفتوحة كملف من الموبايل. لازم تفتحها من رابط GitHub Pages (https://…) عشان تتثبت.',1);return}
+  if(location.protocol!=='https:'&&location.hostname!=='localhost'){say('الرابط مش https. افتح رابط GitHub Pages اللي بيبدأ بـ https.',1);return}
+  if(inApp){say('إنت فاتح الرابط من جوه تطبيق (واتساب/تليجرام/ماسنجر…). التثبيت مش بيشتغل هنا. دوس على النقط التلاتة واختار <b>فتح في المتصفح</b>، وبعدين ثبّت من '+(isIOS?'Safari':'Chrome')+'.',1);return}
+  if(isIOS){
+    var safari=/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+    say((safari?'':'<b>الأفضل تفتح الرابط في Safari.</b> ')+'على الآيفون التثبيت بيتم يدوي: <ol style="margin:6px 0;padding-inline-start:22px"><li>دوس على زر <b>المشاركة</b> (المربع اللي فيه سهم لفوق ⬆️) في شريط Safari تحت.</li><li>انزل في القائمة واختار <b>إضافة إلى الشاشة الرئيسية</b> (Add to Home Screen).</li><li>دوس <b>إضافة</b> فوق على اليمين.</li></ol>لو مش لاقي الخيار: دوس <b>⋯ المزيد</b> تحت أيقونات المشاركة، أو اتأكد إنك مش في وضع التصفح الخاص.');return}
+  if(dp){dp.prompt();dp.userChoice.then(function(c){say(c.outcome==='accepted'?'جاري التثبيت…':'اتلغى التثبيت. دوس الزر تاني لو عايز.');dp=null});return}
+  problems().then(function(p){
+    if(p){say(p,1);return}
+    say('المتصفح ما جهّزش نافذة التثبيت لسه. جرّب كده: <ol style="margin:6px 0;padding-inline-start:22px"><li>افتح الرابط في <b>Chrome</b> (مش متصفح سامسونج ولا واتساب).</li><li>اقفل الصفحة وافتحها تاني مرة واحدة، وانتظر 5 ثواني.</li><li>دوس على <b>⋮</b> فوق واختار <b>تثبيت التطبيق</b> أو <b>إضافة إلى الشاشة الرئيسية</b>.</li></ol>لو الاختيار مش ظاهر، يبقى التطبيق متثبّت قبل كده: دوّر عليه في الشاشة الرئيسية أو درج التطبيقات.')})});
+if(inApp)say('⚠️ إنت فاتح الرابط من جوه تطبيق، افتحه في '+(isIOS?'Safari':'Chrome')+' الأول.',1);
+})();
 </script></body></html>
