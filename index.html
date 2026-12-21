@@ -170,7 +170,7 @@ function buildWinch(S,c){
 const XL_DEF=()=>{const o={};XL_FIELDS.forEach(([l,r,k,d])=>{o[k]=d});return o};
 const newWinch=(name,qty)=>Object.assign(XL_DEF(),{name:name||'',qty:qty||''});
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const DEF={vessel:'',customer:'',vq:'',date:todayISO(),st:33,avg:0,
+const DEF={vessel:'',customer:'',vq:'',date:todayISO(),st:'',avg:0,
  holds:[0,0,0,0,0],
  wheel:[{name:'اشرف العبد',holds:[]},{name:'عادل الخليجي',holds:[]},{name:'السيد الجميل',holds:[]}],
  exc:[{name:'محمود حجازى',holds:[]},{name:'صبري حجازى',holds:[]}],
@@ -178,6 +178,7 @@ const DEF={vessel:'',customer:'',vq:'',date:todayISO(),st:33,avg:0,
  winch:[newWinch(),newWinch(),newWinch(),newWinch(),newWinch()]};
 let S;try{S=JSON.parse(localStorage.getItem('memo_v4')||'null')}catch(e){}
 if(!S||!S.holds)S=JSON.parse(JSON.stringify(DEF));
+if(!S.stClr){if(num(S.st)===33)S.st='';S.stClr=1}
 const persist=()=>{try{localStorage.setItem('memo_v4',JSON.stringify(S))}catch(e){}};
 /* ---------- UI helpers ---------- */
 const h=(tag,attrs,...ch)=>{const e=document.createElement(tag);for(const k in attrs||{}){if(k==='class')e.className=attrs[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),attrs[k]);else if(k==='value')e.value=attrs[k];else e.setAttribute(k,attrs[k])}ch.flat().forEach(c=>e.append(c&&c.nodeType?c:document.createTextNode(c==null?'':c)));return e};
@@ -210,6 +211,7 @@ const makers={
   winch:{title:'مقاولين الونشين',ext:'xlsx',build:c=>buildWinch(S,c),kind:'ونشين'}};
 function validContractor(k,c){if(!c.name||!c.name.trim())return 'اكتب اسم المقاول';
   if((k==='wheel'||k==='exc')&&!(c.holds||[]).length)return 'اختار العنابر';
+  if(k==='wheel'&&num((c.survey||{}).n)>0&&blank((c.survey||{}).w)&&!(num(S.st)>0))return 'اكتب وزن جرار المساح';
   if(k==='wheel'){for(const key of ['survey','direct']){const L=capLeft(key,c);if(L!=null&&num((c[key]||{}).n)>L+0.0001)return 'عدد '+CAPLAB[key]+' أكبر من اللي في الشيت (المتاح '+fmt(Math.max(L,0))+')'}}
   if((k==='grab'||k==='winch')&&(c.holds||[]).length&&num(c.qty)>wGross(S,c)+0.0015)return 'الكمية أكبر من مجموع العنابر المختارة ('+fmt(wGross(S,c))+')';
   if(k==='wheel'&&wCalc(S,c).net<0)return 'الصافي سالب';
@@ -340,7 +342,7 @@ function xlSummary(){const box=$('#xlmsg'),I=S.info||{};if(!box||!(I.direct||I.s
   else h2+=`<tr><td ${td} colspan="2">مفيش شيت اسمه المباشر</td></tr>`;
   if(u){const w=num(S.st),calcT=r3(u.n*w),diff=r3(u.t-calcT);
     h2+=`<tr><th ${th} colspan="2">المساح</th></tr><tr><td ${td}>عدد الجرارات (العربيات)</td><td ${td}>${inp('un',u.n)}</td></tr><tr><td ${td}>إجمالي الكمية حسب الشيت (طن)</td><td ${td}>${inp('ut',u.t)}</td></tr><tr><td ${td}>وزن الجرار المستخدم في المذكرات (طن)</td><td ${td}>${inp('st',S.st)} → الكمية بالوزن ده = <b>${fmt(calcT)} طن</b>${Math.abs(diff)>0.0015?` <span style="color:#b3261e">(فرق ${fmt(diff)} عن الشيت)</span>`:' ✓'}</td></tr>`}
-  else h2+=`<tr><td ${td} colspan="2">مفيش شيت اسمه المساح</td></tr>`;
+  else h2+=`<tr><td ${td} colspan="2">مفيش شيت للمساح — يعني مفيش مساح على المركب دي (عادي، سيب خانات المساح فاضية)</td></tr>`;
   box.className='m ok';box.innerHTML=h2+'</table>';
   box.querySelectorAll('input[data-k]').forEach(el=>el.addEventListener('change',()=>{const k=el.dataset.k,v=num(el.value);
     if(k==='dn'){I.direct.n=v;S.cnt.direct=v;if(v>0&&!blank(I.direct.t))S.avg=r3(I.direct.t/v)}
@@ -354,7 +356,7 @@ $('#xlfile').addEventListener('change',async e=>{const f=e.target.files[0];e.tar
   try{const sh=await readSheets(await f.arrayBuffer());const dsh=sh.find(s=>/مباشر/.test(s.name)),ssh=sh.find(s=>/مساح/.test(s.name));const parts=[];let cls='ok';S.cnt={};S.info={};
     if(dsh){const s=sheetStats(dsh.rows);S.cnt.direct=s.n;S.info.direct={n:s.n,t:s.t};if(s.n>0){S.avg=r3(s.t/s.n);parts.push(`المباشر: ${s.n} نقلة، ${fmt(s.t)} طن، متوسط النقلة ${fmt(S.avg)}`)}else{S.avg=0;parts.push('شيت المباشر مفيهوش نقلات، فمتوسط النقلة = 0');cls='warn'}}else{parts.push('مفيش شيت اسمه المباشر');cls='warn'}
     if(ssh){const s=sheetStats(ssh.rows);S.cnt.survey=s.n;S.info.survey={n:s.n,t:s.t};parts.push(`المساح: ${s.n} جرار، ${fmt(s.t)} طن`+(s.n?` (اللي بيتحسب بوزن ${fmt(S.st)} للجرار = ${fmt(s.n*num(S.st))})`:''))}else{parts.push('مفيش شيت اسمه المساح');cls='warn'}
-    persist();init();box.className='m '+cls;if(S.info&&(S.info.direct||S.info.survey))xlSummary();else box.textContent=parts.join(' | ')}
+    persist();init();box.className='m '+cls;if(S.info&&(S.info.direct||S.info.survey))xlSummary();else{box.className='m ok';box.textContent='مفيش شيت مباشر ولا مساح في الملف — يعني مفيش مباشر ولا مساح على المركب دي (عادي). كمل بالعنابر والمقاولين بس.'}}
   catch(err){box.className='m bad';box.textContent='مقدرتش أقرا الإكسيل: '+err.message}});
 /* ---------- print / PDF ---------- */
 const LOGO=(()=>{try{const e=TPL.exc.find(x=>/word\/media\/image1\.jpg$/.test(x[0]));return e?'data:image/jpeg;base64,'+e[1]:''}catch(e){return ''}})();
@@ -434,7 +436,7 @@ if(inApp)say('⚠️ إنت فاتح الرابط من جوه تطبيق، اف�
 </script><script>
 document.getElementById('newVes').addEventListener('click',function(){
   if(!confirm('هتمسح كل بيانات المركب الحالي (الأسماء والعنابر والكميات والعدد) وتبدأ مركب جديد. متأكد؟'))return;
-  var st=S.st,fresh=JSON.parse(JSON.stringify(DEF));fresh.date=todayISO();if(!blank(st))fresh.st=st;
+  var fresh=JSON.parse(JSON.stringify(DEF));fresh.date=todayISO();fresh.stClr=1;
   S=fresh;persist();init();
   ['xlmsg','planmsg'].forEach(function(i){var e=document.getElementById(i);if(e){e.textContent='';e.className='m'}});
   var t=document.getElementById('planthumbs');if(t)t.innerHTML='';
