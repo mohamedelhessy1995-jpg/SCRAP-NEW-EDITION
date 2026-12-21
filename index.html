@@ -23,6 +23,7 @@ button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--bd);
 </style></head><body><main>
 <div style="font-size:.85rem;opacity:.8;margin:0 0 6px">Mohamed Ali Elhessy · Senior Admin Coordinator</div>
 <div id="instBar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px"><button id="instBtn" type="button" style="font:inherit;background:#0f5c63;color:#fff;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;font-weight:700">📲 تثبيت التطبيق على الموبايل</button><span id="instMsg" style="font-size:.85rem;line-height:1.7;flex:1;min-width:200px"></span></div>
+<div style="margin:0 0 10px"><button id="newVes" type="button" style="font:inherit;background:#b3261e;color:#fff;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;font-weight:700">🆕 مركب جديد (تفريغ كل البيانات)</button></div>
 <h1>مذكرات عملاء <span dir="ltr" style="font-weight:600">· Client Memos</span> <small>بيشتغل أوفلاين، ومفيش حاجة بتتبعت لأي حته</small></h1>
 <div class="top" id="top"></div>
 <div class="top up"><b>رفع الملفات</b><div class="ur"><label class="fl">الكارجو بلان (PDF أو صورة) <input type="file" id="planfile" accept="application/pdf,image/*"></label><div id="planmsg" class="m"></div><div id="planthumbs" class="th"></div></div>
@@ -411,4 +412,12 @@ btn.addEventListener('click',function(){
     say('المتصفح ما جهّزش نافذة التثبيت لسه. جرّب كده: <ol style="margin:6px 0;padding-inline-start:22px"><li>افتح الرابط في <b>Chrome</b> (مش متصفح سامسونج ولا واتساب).</li><li>اقفل الصفحة وافتحها تاني مرة واحدة، وانتظر 5 ثواني.</li><li>دوس على <b>⋮</b> فوق واختار <b>تثبيت التطبيق</b> أو <b>إضافة إلى الشاشة الرئيسية</b>.</li></ol>لو الاختيار مش ظاهر، يبقى التطبيق متثبّت قبل كده: دوّر عليه في الشاشة الرئيسية أو درج التطبيقات.')})});
 if(inApp)say('⚠️ إنت فاتح الرابط من جوه تطبيق، افتحه في '+(isIOS?'Safari':'Chrome')+' الأول.',1);
 })();
+</script><script>
+document.getElementById('newVes').addEventListener('click',function(){
+  if(!confirm('هتمسح كل بيانات المركب الحالي (الأسماء والعنابر والكميات والعدد) وتبدأ مركب جديد. متأكد؟'))return;
+  var st=S.st,fresh=JSON.parse(JSON.stringify(DEF));fresh.date=todayISO();if(!blank(st))fresh.st=st;
+  S=fresh;persist();init();
+  ['xlmsg','planmsg'].forEach(function(i){var e=document.getElementById(i);if(e){e.textContent='';e.className='m'}});
+  var t=document.getElementById('planthumbs');if(t)t.innerHTML='';
+  window.scrollTo(0,0)});
 </script></body></html>
