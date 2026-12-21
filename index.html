@@ -332,15 +332,24 @@ async function readSheets(buf){const F=await unzipAll(buf),P=x=>new DOMParser().
 function sheetStats(rows){const hdr=rows[0]||[];let qi=hdr.findIndex(x=>/loaded|qty/i.test(String(x||'')));if(qi<0)qi=5;let ti=hdr.findIndex(x=>/^truck$/i.test(String(x||'').trim()));if(ti<0)ti=3;
   let n=0,t=0;rows.slice(1).forEach(r=>{const q=r[qi];if(typeof q==='number'&&q>0&&r[ti]!=null&&String(r[ti]).trim()!==''){n++;t+=q}});return {n,t:r3(t)}}
 function xlSummary(){const box=$('#xlmsg'),I=S.info||{};if(!box||!(I.direct||I.survey))return;
-  const d=I.direct,u=I.survey,E=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const d=I.direct,u=I.survey;
   const th='style="text-align:start;padding:5px 10px;border-bottom:1px solid #cfd8dc;background:#eef4f5"',td='style="padding:5px 10px;border-bottom:1px solid #e3e8ea"';
-  let h2='<b>راجع الأرقام اللي اتقرت من الشيت:</b><table style="border-collapse:collapse;margin:6px 0;font-size:.92rem;width:100%;max-width:640px">';
-  if(d){h2+=`<tr><th ${th} colspan="2">المباشر</th></tr><tr><td ${td}>عدد النقلات (العربيات)</td><td ${td}><b>${fmt(d.n)}</b></td></tr><tr><td ${td}>إجمالي الكمية</td><td ${td}><b>${fmt(d.t)} طن</b></td></tr><tr><td ${td}>متوسط النقلة</td><td ${td}><b>${d.n?fmt(r3(d.t/d.n)):'0'} طن</b></td></tr>`}
+  const inp=(k,v)=>`<input data-k="${k}" type="number" step="any" value="${v==null?'':v}" style="width:110px;font:inherit;padding:3px 6px">`;
+  let h2='<b>الأرقام اللي اتقرت من الشيت (تقدر تعدّل أي رقم):</b><table style="border-collapse:collapse;margin:6px 0;font-size:.92rem;width:100%;max-width:640px">';
+  if(d){h2+=`<tr><th ${th} colspan="2">المباشر</th></tr><tr><td ${td}>عدد النقلات (العربيات)</td><td ${td}>${inp('dn',d.n)}</td></tr><tr><td ${td}>إجمالي الكمية (طن)</td><td ${td}>${inp('dt',d.t)}</td></tr><tr><td ${td}>متوسط النقلة (طن)</td><td ${td}>${inp('avg',S.avg)} <small>${d.n?'(الحساب: '+fmt(r3(d.t/d.n))+')':''}</small></td></tr>`}
   else h2+=`<tr><td ${td} colspan="2">مفيش شيت اسمه المباشر</td></tr>`;
-  if(u){const w=num(S.st),calcT=r3(u.n*w),avgSheet=u.n?r3(u.t/u.n):0,diff=r3(u.t-calcT);
-    h2+=`<tr><th ${th} colspan="2">المساح</th></tr><tr><td ${td}>عدد الجرارات (العربيات)</td><td ${td}><b>${fmt(u.n)}</b></td></tr><tr><td ${td}>إجمالي الكمية حسب الشيت</td><td ${td}><b>${fmt(u.t)} طن</b></td></tr><tr><td ${td}>متوسط الجرار حسب الشيت</td><td ${td}><b>${fmt(avgSheet)} طن</b></td></tr><tr><td ${td}>وزن الجرار المستخدم في المذكرات</td><td ${td}><b>${fmt(w)} طن</b> → الكمية بالوزن ده = <b>${fmt(calcT)} طن</b>${Math.abs(diff)>0.0015?` <span style="color:#b3261e">(فرق ${fmt(diff)} عن الشيت)</span>`:' ✓'}</td></tr>`}
+  if(u){const w=num(S.st),calcT=r3(u.n*w),diff=r3(u.t-calcT);
+    h2+=`<tr><th ${th} colspan="2">المساح</th></tr><tr><td ${td}>عدد الجرارات (العربيات)</td><td ${td}>${inp('un',u.n)}</td></tr><tr><td ${td}>إجمالي الكمية حسب الشيت (طن)</td><td ${td}>${inp('ut',u.t)}</td></tr><tr><td ${td}>وزن الجرار المستخدم في المذكرات (طن)</td><td ${td}>${inp('st',S.st)} → الكمية بالوزن ده = <b>${fmt(calcT)} طن</b>${Math.abs(diff)>0.0015?` <span style="color:#b3261e">(فرق ${fmt(diff)} عن الشيت)</span>`:' ✓'}</td></tr>`}
   else h2+=`<tr><td ${td} colspan="2">مفيش شيت اسمه المساح</td></tr>`;
-  box.className='m ok';box.innerHTML=h2+'</table>'}
+  box.className='m ok';box.innerHTML=h2+'</table>';
+  box.querySelectorAll('input[data-k]').forEach(el=>el.addEventListener('change',()=>{const k=el.dataset.k,v=num(el.value);
+    if(k==='dn'){I.direct.n=v;S.cnt.direct=v;if(v>0&&!blank(I.direct.t))S.avg=r3(I.direct.t/v)}
+    else if(k==='dt'){I.direct.t=v;if(I.direct.n>0)S.avg=r3(v/I.direct.n)}
+    else if(k==='avg'){S.avg=v}
+    else if(k==='un'){I.survey.n=v;S.cnt.survey=v}
+    else if(k==='ut'){I.survey.t=v}
+    else if(k==='st'){S.st=el.value}
+    persist();init();xlSummary()}))}
 $('#xlfile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const box=$('#xlmsg');
   try{const sh=await readSheets(await f.arrayBuffer());const dsh=sh.find(s=>/مباشر/.test(s.name)),ssh=sh.find(s=>/مساح/.test(s.name));const parts=[];let cls='ok';S.cnt={};S.info={};
     if(dsh){const s=sheetStats(dsh.rows);S.cnt.direct=s.n;S.info.direct={n:s.n,t:s.t};if(s.n>0){S.avg=r3(s.t/s.n);parts.push(`المباشر: ${s.n} نقلة، ${fmt(s.t)} طن، متوسط النقلة ${fmt(S.avg)}`)}else{S.avg=0;parts.push('شيت المباشر مفيهوش نقلات، فمتوسط النقلة = 0');cls='warn'}}else{parts.push('مفيش شيت اسمه المباشر');cls='warn'}
